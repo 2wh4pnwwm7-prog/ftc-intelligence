@@ -1,4 +1,5 @@
 (()=>{
+Object.assign(SN,{2023:"CENTERSTAGE 2023–24",2021:"Freight Frenzy 2021–22",2020:"Ultimate Goal 2020–21"});
 let base={mechanisms:[],examples:[]},F={q:"",c:"",s:""},cmp=[];
 const mine=()=>{try{return {mechanisms:[],examples:[],...JSON.parse(localStorage.getItem("mechdb"))}}catch(e){return {mechanisms:[],examples:[]}}};
 const put=d=>{try{localStorage.setItem("mechdb",JSON.stringify(d))}catch(e){alert("Could not save.")}};
