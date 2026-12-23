@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FTC Intelligence</title>
+<style>body{margin:0;background:#10171f;color:#e6edf3;font:15px/1.5 system-ui,sans-serif}header,main{padding:12px 16px;max-width:900px;margin:auto}nav{display:flex;gap:14px;overflow-x:auto;white-space:nowrap}a{color:#6ea8d8}input,select,button{font:inherit;padding:8px;background:#18222d;color:inherit;border:1px solid #2b3947;border-radius:4px;max-width:100%}section{background:#18222d;border:1px solid #2b3947;border-radius:6px;padding:12px;margin:12px 0;overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #2b3947}.m{color:#96a7b8}</style></head><body>
+<header><b>FTC Intelligence</b> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
+<script>
+const API="https://api.ftcscout.org/rest/v1",P=["Command Center","Team Intelligence","Performance Lab","AI Scout","Match Intelligence","CNapSys HQ","Robot Intelligence","Engineering Advisor"];
+const $=s=>document.querySelector(s),slug=s=>s.toLowerCase().replace(/ /g,"-"),esc=s=>String(s??"unknown").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const box=(h,b)=>`<section><h3>${h}</h3>${b}</section>`,table=(h,r)=>r.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join("")}</tr>`).join("")}</table>`:"<p class=m>No data returned.</p>";
+const cache={};function get(p){return cache[p]??=fetch(API+p).then(r=>{if(!r.ok)throw Error("FTCScout answered "+r.status);return r.json()}).catch(e=>{delete cache[p];throw e})}
+const season=()=>$("#season").value,safe=p=>get(p).then(d=>({d})).catch(e=>({e:e.message}));
+const num=x=>typeof x?.value=="number"?`${x.value.toFixed(1)} <span class=m>(world #${x.rank})</span>`:"unknown";
+const input=(id,l)=>`<input id="${id}" inputmode="numeric" placeholder="${l}" aria-label="${l}"> `;
+async function stats(nums){const rows=await Promise.all(nums.map(async n=>{const [t,q]=await Promise.all([safe("/teams/"+n),safe(`/teams/${n}/quick-stats?season=${season()}`)]);return [`<a href="#team-${n}">${n} ${esc(t.d?.name)}</a>`,num(q.d?.tot),num(q.d?.auto),num(q.d?.dc),num(q.d?.eg)]}));return table(["Team","Total","Auto","TeleOp","Endgame"],rows)+"<p class=m>Source: FTCScout estimated point contributions (OPR). “Unknown” means none was returned.</p>"}
+async function profile(n){const s=season();const [t,q,ev,aw,mt]=await Promise.all(["",`/quick-stats?season=${s}`,`/events/${s}`,`/awards?season=${s}`,`/matches?season=${s}`].map(x=>safe(`/teams/${n}${x}`)));
+if(t.e)return box("Team "+n,"Could not load: "+esc(t.e));
+const codes=[...new Set((mt.d||[]).map(m=>m.eventCode))],games={};await Promise.all(codes.map(async c=>games[c]=(await safe(`/events/${s}/${encodeURIComponent(c)}/matches`)).d||[]));
+const rows=(mt.d||[]).map(m=>{const g=games[m.eventCode].find(x=>x.id==m.matchId),a=String(m.alliance).toLowerCase(),sc=g?.scores;return [esc(m.eventCode),esc(m.matchId),esc(m.alliance),esc(sc?.[a]?.totalPoints),esc(sc?.[a=="red"?"blue":"red"]?.totalPoints)]});
+const d=t.d;return `<h2>${n} ${esc(d.name)}</h2>`+box("Team",`${esc(d.schoolName)}<br>${esc([d.city,d.state,d.country].filter(Boolean).join(", "))}<br>Rookie year: ${esc(d.rookieYear)}`)+box("Season statistics",await stats([n]))+box("Events",table(["Event","Rank","W","L","T"],(ev.d||[]).map(e=>[esc(e.eventCode),esc(e.stats?.rank),esc(e.stats?.wins),esc(e.stats?.losses),esc(e.stats?.ties)])))+box("Awards",table(["Event","Award","Place"],(aw.d||[]).map(a=>[esc(a.eventCode),esc(a.type),esc(a.placement)])))+box("Match history (alliance scores)",table(["Event","Match","Alliance","Score","Opponent"],rows))+box("Robot and mechanisms","<p class=m>Unknown. No verified evidence has been added.</p>")+`<p class=m>Retrieved from FTCScout ${new Date().toLocaleString()}. ${esc([q.e,ev.e,aw.e,mt.e].filter(Boolean).join("; ")||"")}</p>`}
+const search=`<form id="find"><input id="q" placeholder="Team number or name" aria-label="Team number or name"> <button>Search</button></form><div id="out"></div>`;
+const later=x=>box("Not connected yet",x);
+const V={"command-center":()=>box("Find a team",search)+box("Our team",`<a href="#team-22586">Team 22586 public data</a>`),
+"team-intelligence":()=>box("Find a team",search),"ai-scout":()=>box("Data report (no AI yet)",search),
+"performance-lab":()=>box("Compare teams",`<form id="cmp">${input("a","Team 1")}${input("b","Team 2")}${input("c","Team 3")}<button>Compare</button></form><div id="out"></div>`),
+"match-intelligence":()=>box("Match numbers",`<form id="cmp">${input("a","Partner")}${input("b","Opponent 1")}${input("c","Opponent 2")}<button>Load with 22586</button></form><div id="out"></div>`),
+"cnapsys-hq":()=>box("Robot profile",table(["Field","Value"],["Drivetrain","Intake","Transfer","Scoring","Turret","Endgame","Programming"].map(f=>[f,"Waiting for verified information"]))),
+"robot-intelligence":()=>later("Needs a database of mechanisms with linked evidence."),"engineering-advisor":()=>later("Needs login, private storage and an AI service.")};
+function show(){const h=location.hash.slice(1),n=h.match(/^team-(\d+)$/)?.[1],k=V[h]?h:"command-center";
+$("#nav").innerHTML=P.map(p=>`<a href="#${slug(p)}">${p}</a>`).join("");
+if(n){$("#main").innerHTML="<p>Loading real data…</p>";profile(n).then(x=>{if(location.hash=="#team-"+n)$("#main").innerHTML=x});return}
+$("#main").innerHTML=`<h2>${P.find(p=>slug(p)==k)}</h2>`+V[k]()}
+addEventListener("submit",async e=>{e.preventDefault();const out=$("#out");
+if(e.target.id=="find"){const q=$("#q").value.trim();if(!q)return;if(/^\d+$/.test(q)){location.hash="team-"+q;return}out.textContent="Searching…";const r=await safe(`/teams/search?limit=15&searchText=${encodeURIComponent(q)}`);out.innerHTML=r.e?"Search failed: "+esc(r.e):table(["Number","Name"],r.d.map(t=>[`<a href="#team-${+t.number}">${+t.number}</a>`,esc(t.name)]))}
+else{const n=["a","b","c"].map(i=>$("#"+i).value.trim()).filter(x=>/^\d+$/.test(x));if(location.hash=="#match-intelligence")n.unshift("22586");out.textContent="Loading…";out.innerHTML=n.length?await stats(n):"Enter team numbers."}});
+$("#season").onchange=show;addEventListener("hashchange",show);show();
+</script></body></html>
