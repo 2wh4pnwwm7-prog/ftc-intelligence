@@ -1,11 +1,16 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FTC Intelligence</title>
 <style>body{margin:0;background:#10171f;color:#e6edf3;font:15px/1.5 system-ui,sans-serif}header,main{padding:12px 16px;max-width:900px;margin:auto}nav{display:flex;gap:14px;overflow-x:auto;white-space:nowrap}a{color:#6ea8d8}input,select,button{font:inherit;padding:8px;background:#18222d;color:inherit;border:1px solid #2b3947;border-radius:4px;max-width:100%}section{background:#18222d;border:1px solid #2b3947;border-radius:6px;padding:12px;margin:12px 0;overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #2b3947}.m{color:#96a7b8}</style></head><body>
-<header><b>FTC Intelligence</b> <small>v7</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
+<header><b>FTC Intelligence</b> <small>v8</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
 <script>
 const API="https://api.ftcscout.org/rest/v1",P=["Command Center","Team Intelligence","Performance Lab","AI Scout","Match Intelligence","CNapSys HQ","Robot Intelligence","Engineering Advisor"];
 const $=s=>document.querySelector(s),slug=s=>s.toLowerCase().replace(/ /g,"-"),esc=s=>String(s??"unknown").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const box=(h,b)=>`<section><h3>${h}</h3>${b}</section>`,table=(h,r)=>r.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join("")}</tr>`).join("")}</table>`:"<p class=m>No data returned.</p>";
-const cache={};function get(p){return cache[p]??=fetch(API+p).then(r=>{if(!r.ok)throw Error("FTCScout answered "+r.status);return r.json()}).catch(e=>{delete cache[p];throw e})}
+const cache={},wait=ms=>new Promise(r=>setTimeout(r,ms));let active=0;
+// At most 3 requests at once; failed ones are retried after a pause
+async function request(p){while(active>=3)await wait(50);active++;try{for(let i=0;;i++){let r;try{r=await fetch(API+p)}catch(e){r=null}
+if(r?.ok){const d=await r.json();await wait(150);return d}
+if(i>=3||(r&&r.status!=429&&r.status<500))throw Error(r?"FTCScout answered "+r.status:"Could not reach FTCScout");await wait(1000*2**i)}}finally{active--}}
+function get(p){return cache[p]??=request(p).catch(e=>{delete cache[p];throw e})}
 const season=()=>$("#season").value,safe=p=>get(p).then(d=>({d})).catch(e=>({e:e.message}));
 const num=x=>typeof x?.value=="number"?`${x.value.toFixed(1)} <span class=m>(world #${x.rank})</span>`:"unknown";
 const input=(id,l)=>`<input id="${id}" inputmode="numeric" placeholder="${l}" aria-label="${l}"> `;
@@ -86,11 +91,13 @@ async function events(){const s=season(),r=await safe(`/teams/22586/events/${s}`
 function fill(o){const el=$("#lev");if(el)el.innerHTML='<option value="">Choose event</option>'+o.map(([c,n])=>`<option value="${esc(c)}">${esc(n||"Event name unavailable")}</option>`).join("")}
 async function load(){const s=season(),c=code;$("#lv").textContent="Loading…";open_();
 const [e,t,m]=await Promise.all(["","/teams","/matches"].map(x=>safe(eurl(s,c)+x)));
-const list=t.d||[];teams=[];for(let i=0;i<list.length;i+=6)teams.push(...await Promise.all(list.slice(i,i+6).map(async x=>{const [a,q]=await Promise.all([safe("/teams/"+x.teamNumber),safe(`/teams/${x.teamNumber}/quick-stats?season=${s}`)]);return {n:+x.teamNumber,name:a.d?.name,q:q.d,rank:x.stats?.rank}})));
+const list=t.d||[];teams=[];for(let i=0;i<list.length;i+=6){teams.push(...await Promise.all(list.slice(i,i+6).map(async x=>{const [a,q]=await Promise.all([safe("/teams/"+x.teamNumber),safe(`/teams/${x.teamNumber}/quick-stats?season=${s}`)]);return {n:+x.teamNumber,name:a.d?.name??"(not loaded)",q:q.d,rank:x.stats?.rank,fail:a.e}})));
+if(c==code&&$("#lv"))$("#lv").textContent=`Loading teams: ${teams.length} of ${list.length}`;}
 if(c!=code||s!=season()||!$("#lv"))return;teams.sort((a,b)=>(b.q?.tot?.value??-1)-(a.q?.tot?.value??-1));
 const next=(m.d||[]).filter(g=>!g.hasBeenPlayed&&(g.teams||[]).some(x=>x.teamNumber==22586));
 const link=n=>`<a href="#team-${+n}">${+n}</a>`;
-plan=`<h3>${esc(e.d?.name||"Event name unavailable")}</h3><p class=m>${esc(place(e.d))} | ${SN[s]}${t.e?" | "+esc(t.e):""}</p>`+box("Our upcoming matches",table(["Match","With","Against"],next.map(g=>{const us=g.teams.find(x=>x.teamNumber==22586).alliance,f=same=>g.teams.filter(x=>(x.alliance==us)==same&&x.teamNumber!=22586).map(x=>link(x.teamNumber)).join(", ");return [esc(g.id),f(true),f(false)]})))+box("Teams by season estimate",table(["Team","Total","Auto","Event rank"],teams.map(t=>[`${link(t.n)} ${esc(t.name)}`,num(t.q?.tot),num(t.q?.auto),esc(t.rank)])));draw()}
+const failed=teams.filter(t=>t.fail).length;
+plan=(failed?`<p>${failed} teams did not load. <button data-do="retry">Try again</button></p>`:"")+`<h3>${esc(e.d?.name||"Event name unavailable")}</h3><p class=m>${esc(place(e.d))} | ${SN[s]}${t.e?" | "+esc(t.e):""}</p>`+box("Our upcoming matches",table(["Match","With","Against"],next.map(g=>{const us=g.teams.find(x=>x.teamNumber==22586).alliance,f=same=>g.teams.filter(x=>(x.alliance==us)==same&&x.teamNumber!=22586).map(x=>link(x.teamNumber)).join(", ");return [esc(g.id),f(true),f(false)]})))+box("Teams by season estimate",table(["Team","Total","Auto","Event rank"],teams.map(t=>[`${link(t.n)} ${esc(t.name)}`,num(t.q?.tot),num(t.q?.auto),esc(t.rank)])));draw()}
 function draw(){const seen=n=>{const a=D.match.filter(x=>x.team==n);return a.length?(a.reduce((s,x)=>s+x.auto+x.scored,0)/a.length).toFixed(1):"not seen"};
 const old=["pt","mt","who","mm","au","sc","mi","nt","br","df"].map(i=>{const el=$("#"+i);return el&&[i,el.type=="checkbox"?"checked":el.tagName=="B"?"textContent":"value",el]}).filter(Boolean).map(([i,k,el])=>[i,k,el[k]]);
 teams.forEach(t=>{if(!D.pick.some(p=>p.team==t.n))D.pick.push({team:t.n,tag:"",taken:false})});
@@ -106,6 +113,7 @@ addEventListener("change",e=>{const t=e.target,d=t.dataset;if(t.id=="lev"){code=
 addEventListener("click",async e=>{const d=e.target.dataset;
 if(d.step){const b=$("#"+d.step);b.textContent=Math.max(0,+b.textContent+ +d.by)}
 if(d.up||d.down){const i=+(d.up??d.down),j=d.up?i-1:i+1;if(D.pick[j]){[D.pick[i],D.pick[j]]=[D.pick[j],D.pick[i]];keep();draw()}}
+if(d.do=="retry")load();
 if(d.do=="find"){const r=await safe(`/events/search/${season()}?limit=20&searchText=${encodeURIComponent($("#ls").value)}`);if(r.e)alert("Search failed: "+r.e);else fill(r.d.map(x=>[x.code,x.name]))}
 if(d.do=="pit"){const n=$("#pt").value,f=$("#ph").files[0];if(!n)return;D.pit[n]={f:PF.map((x,i)=>$("#p"+i).value),img:f?await shrink(f):D.pit[n]?.img,at:Date.now()};keep();draw()}
 if(d.do=="match"){const team=+$("#mt").value,match=$("#mm").value.trim(),who=$("#who").value.trim();if(!team||!match)return alert("Choose a team and enter the match number.");D.match=D.match.filter(x=>!(x.team==team&&x.match==match&&x.who==who));D.match.push({team,match,who,auto:+$("#au").textContent,scored:+$("#sc").textContent,miss:+$("#mi").textContent,broke:$("#br").checked,defense:$("#df").checked,note:$("#nt").value});keep();["mm","nt"].forEach(i=>$("#"+i).value="");["au","sc","mi"].forEach(i=>$("#"+i).textContent=0);$("#br").checked=$("#df").checked=false;draw();alert("Match saved.")}
