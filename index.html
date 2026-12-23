@@ -10,11 +10,25 @@ const season=()=>$("#season").value,safe=p=>get(p).then(d=>({d})).catch(e=>({e:e
 const num=x=>typeof x?.value=="number"?`${x.value.toFixed(1)} <span class=m>(world #${x.rank})</span>`:"unknown";
 const input=(id,l)=>`<input id="${id}" inputmode="numeric" placeholder="${l}" aria-label="${l}"> `;
 async function stats(nums){const rows=await Promise.all(nums.map(async n=>{const [t,q]=await Promise.all([safe("/teams/"+n),safe(`/teams/${n}/quick-stats?season=${season()}`)]);return [`<a href="#team-${n}">${n} ${esc(t.d?.name)}</a>`,num(q.d?.tot),num(q.d?.auto),num(q.d?.dc),num(q.d?.eg)]}));return table(["Team","Total","Auto","TeleOp","Endgame"],rows)+"<p class=m>Source: FTCScout estimated point contributions (OPR). “Unknown” means none was returned.</p>"}
+const SN={2024:"Into the Deep 2024–25",2025:"DECODE 2025–26",2026:"BIOBUZZ 2026–27"},eurl=(s,c)=>`/events/${s}/${encodeURIComponent(c)}`;
+const place=e=>[e?.location?.city??e?.city,e?.location?.country??e?.country].filter(Boolean).join(", ")||"Location unavailable";
+const meta=(s,c,e)=>`<small class=m>${esc(place(e))} | ${SN[s]} | ${e?.start?esc(String(e.start).slice(0,10)):"Date unavailable"} | Code: ${esc(c)}</small>`;
+async function names(s,codes){const m={};await Promise.all([...new Set(codes)].map(async c=>m[c]=(await safe(eurl(s,c))).d));return c=>`<a href="#event-${s}-${encodeURIComponent(c)}">${esc(m[c]?.name||"Event name unavailable")}</a><br>${meta(s,c,m[c])}`}
+async function event(s,c){const [e,tm,mt,aw]=await Promise.all(["","/teams","/matches","/awards"].map(x=>safe(eurl(s,c)+x)));
+const list=(tm.d||[]).sort((a,b)=>(a.stats?.rank??999)-(b.stats?.rank??999)),nm={};
+for(let i=0;i<list.length;i+=6)await Promise.all(list.slice(i,i+6).map(async t=>nm[t.teamNumber]=(await safe("/teams/"+t.teamNumber)).d?.name));
+const link=n=>`<a href="#team-${+n}">${+n} ${esc(nm[n]||"")}</a>`,side=(g,a)=>(g.teams||[]).filter(t=>String(t.alliance).toLowerCase()==a).map(t=>link(t.teamNumber)).join("<br>");
+return `<h2>${esc(e.d?.name||"Event name unavailable")}</h2>`+meta(s,c,e.d)+box("Details",`Venue: ${esc(e.d?.location?.venue??e.d?.venue)}<br>Ends: ${esc(e.d?.end?.slice(0,10))}`)
++box("Teams and rankings",table(["Rank","Team","W","L","T"],list.map(t=>[esc(t.stats?.rank),link(t.teamNumber),esc(t.stats?.wins),esc(t.stats?.losses),esc(t.stats?.ties)])))
++box("Matches and results",table(["Match","Red","Blue","Red score","Blue score"],(mt.d||[]).map(g=>[esc(g.id),side(g,"red"),side(g,"blue"),esc(g.scores?.red?.totalPoints),esc(g.scores?.blue?.totalPoints)])))
++box("Awards",table(["Team","Award","Place"],(aw.d||[]).map(a=>[link(a.teamNumber),esc(a.type),esc(a.placement)])))
++`<p class=m>Source: FTCScout. ${esc([e.e,tm.e,mt.e,aw.e].filter(Boolean).join("; ")||"")}</p>`}
 async function profile(n){const s=season();const [t,q,ev,aw,mt]=await Promise.all(["",`/quick-stats?season=${s}`,`/events/${s}`,`/awards?season=${s}`,`/matches?season=${s}`].map(x=>safe(`/teams/${n}${x}`)));
 if(t.e)return box("Team "+n,"Could not load: "+esc(t.e));
 const codes=[...new Set((mt.d||[]).map(m=>m.eventCode))],games={};await Promise.all(codes.map(async c=>games[c]=(await safe(`/events/${s}/${encodeURIComponent(c)}/matches`)).d||[]));
-const rows=(mt.d||[]).map(m=>{const g=games[m.eventCode].find(x=>x.id==m.matchId),a=String(m.alliance).toLowerCase(),sc=g?.scores;return [esc(m.eventCode),esc(m.matchId),esc(m.alliance),esc(sc?.[a]?.totalPoints),esc(sc?.[a=="red"?"blue":"red"]?.totalPoints)]});
-const d=t.d;return `<h2>${n} ${esc(d.name)}</h2>`+box("Team",`${esc(d.schoolName)}<br>${esc([d.city,d.state,d.country].filter(Boolean).join(", "))}<br>Rookie year: ${esc(d.rookieYear)}`)+box("Season statistics",await stats([n]))+box("Events",table(["Event","Rank","W","L","T"],(ev.d||[]).map(e=>[esc(e.eventCode),esc(e.stats?.rank),esc(e.stats?.wins),esc(e.stats?.losses),esc(e.stats?.ties)])))+box("Awards",table(["Event","Award","Place"],(aw.d||[]).map(a=>[esc(a.eventCode),esc(a.type),esc(a.placement)])))+box("Match history (alliance scores)",table(["Event","Match","Alliance","Score","Opponent"],rows))+box("Robot and mechanisms","<p class=m>Unknown. No verified evidence has been added.</p>")+`<p class=m>Retrieved from FTCScout ${new Date().toLocaleString()}. ${esc([q.e,ev.e,aw.e,mt.e].filter(Boolean).join("; ")||"")}</p>`}
+const label=await names(s,[...codes,...(ev.d||[]).map(e=>e.eventCode),...(aw.d||[]).map(a=>a.eventCode).filter(Boolean)]);
+const rows=(mt.d||[]).map(m=>{const g=games[m.eventCode].find(x=>x.id==m.matchId),a=String(m.alliance).toLowerCase(),sc=g?.scores;return [label(m.eventCode),esc(m.matchId),esc(m.alliance),esc(sc?.[a]?.totalPoints),esc(sc?.[a=="red"?"blue":"red"]?.totalPoints)]});
+const d=t.d;return `<h2>${n} ${esc(d.name)}</h2>`+box("Team",`${esc(d.schoolName)}<br>${esc([d.city,d.state,d.country].filter(Boolean).join(", "))}<br>Rookie year: ${esc(d.rookieYear)}`)+box("Season statistics",await stats([n]))+box("Events",table(["Event","Rank","W","L","T"],(ev.d||[]).map(e=>[label(e.eventCode),esc(e.stats?.rank),esc(e.stats?.wins),esc(e.stats?.losses),esc(e.stats?.ties)])))+box("Awards",table(["Event","Award","Place"],(aw.d||[]).map(a=>[a.eventCode?label(a.eventCode):"Event name unavailable",esc(a.type),esc(a.placement)])))+box("Match history (alliance scores)",table(["Event","Match","Alliance","Score","Opponent"],rows))+box("Robot and mechanisms","<p class=m>Unknown. No verified evidence has been added.</p>")+`<p class=m>Retrieved from FTCScout ${new Date().toLocaleString()}. ${esc([q.e,ev.e,aw.e,mt.e].filter(Boolean).join("; ")||"")}</p>`}
 const search=`<form id="find"><input id="q" placeholder="Team number or name" aria-label="Team number or name"> <button>Search</button></form><div id="out"></div>`;
 const later=x=>box("Not connected yet",x);
 const V={"command-center":()=>box("Find a team",search)+box("Our team",`<a href="#team-22586">Team 22586 public data</a>`),
@@ -25,7 +39,8 @@ const V={"command-center":()=>box("Find a team",search)+box("Our team",`<a href=
 "robot-intelligence":()=>later("Needs a database of mechanisms with linked evidence."),"engineering-advisor":()=>later("Needs login, private storage and an AI service.")};
 function show(){const h=location.hash.slice(1),n=h.match(/^team-(\d+)$/)?.[1],k=V[h]?h:"command-center";
 $("#nav").innerHTML=P.map(p=>`<a href="#${slug(p)}">${p}</a>`).join("");
-if(n){$("#main").innerHTML="<p>Loading real data…</p>";profile(n).then(x=>{if(location.hash=="#team-"+n)$("#main").innerHTML=x});return}
+const ev=h.match(/^event-(\d{4})-(.+)$/);
+if(n||ev){$("#main").innerHTML="<p>Loading real data…</p>";(n?profile(n):event(ev[1],decodeURIComponent(ev[2]))).then(x=>{if(location.hash.slice(1)==h)$("#main").innerHTML=x});return}
 $("#main").innerHTML=`<h2>${P.find(p=>slug(p)==k)}</h2>`+V[k]()}
 addEventListener("submit",async e=>{e.preventDefault();const out=$("#out");
 if(e.target.id=="find"){const q=$("#q").value.trim();if(!q)return;if(/^\d+$/.test(q)){location.hash="team-"+q;return}out.textContent="Searching…";const r=await safe(`/teams/search?limit=15&searchText=${encodeURIComponent(q)}`);out.innerHTML=r.e?"Search failed: "+esc(r.e):table(["Number","Name"],r.d.map(t=>[`<a href="#team-${+t.number}">${+t.number}</a>`,esc(t.name)]))}
