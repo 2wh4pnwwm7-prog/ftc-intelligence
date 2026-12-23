@@ -1,0 +1,22 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap");
+:root{color-scheme:dark;--line:#2b3947;--panel:#18222d;--mute:#96a7b8;--acc:#e3b04b}
+body{font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+header b,h2,h3{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif}
+header b{font-size:21px}header small{color:var(--mute);margin-right:8px}
+h2{font-size:28px;margin:8px 0 14px}h3{font-size:19px;margin:2px 0 10px}
+section{border-radius:8px;padding:16px}
+input:not([type=checkbox]),select,button{min-height:44px;margin:3px 2px;border-radius:6px}
+input[type=checkbox]{width:22px;height:22px;vertical-align:middle}
+textarea{border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box;background:#10171f;color:inherit;font:inherit}
+button{border-color:var(--acc);cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+th{color:var(--mute);font-weight:500;font-size:14px}td{vertical-align:top}
+nav{gap:4px;padding:6px 0}
+nav a{color:var(--mute);text-decoration:none;padding:10px 12px;border-bottom:3px solid transparent}
+nav a.on{color:#e6edf3;background:var(--panel);border-color:var(--acc)}
+@media(min-width:900px){
+header{position:fixed;top:0;bottom:0;left:0;width:230px;box-sizing:border-box;overflow-y:auto;border-right:1px solid var(--line);margin:0;max-width:none}
+header select{width:100%;margin:10px 0}
+nav{flex-direction:column;overflow:visible;white-space:normal}
+nav a{border-bottom:0;border-left:3px solid transparent}
+main{margin:0 0 0 230px;max-width:1000px;padding:20px 24px}}
