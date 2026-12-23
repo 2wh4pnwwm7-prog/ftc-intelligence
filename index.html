@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FTC Intelligence</title>
 <style>body{margin:0;background:#10171f;color:#e6edf3;font:15px/1.5 system-ui,sans-serif}header,main{padding:12px 16px;max-width:900px;margin:auto}nav{display:flex;gap:14px;overflow-x:auto;white-space:nowrap}a{color:#6ea8d8}input,select,button{font:inherit;padding:8px;background:#18222d;color:inherit;border:1px solid #2b3947;border-radius:4px;max-width:100%}section{background:#18222d;border:1px solid #2b3947;border-radius:6px;padding:12px;margin:12px 0;overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #2b3947}.m{color:#96a7b8}</style></head><body>
-<header><b>FTC Intelligence</b> <small>v4</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
+<header><b>FTC Intelligence</b> <small>v5</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
 <script>
 const API="https://api.ftcscout.org/rest/v1",P=["Command Center","Team Intelligence","Performance Lab","AI Scout","Match Intelligence","CNapSys HQ","Robot Intelligence","Engineering Advisor"];
 const $=s=>document.querySelector(s),slug=s=>s.toLowerCase().replace(/ /g,"-"),esc=s=>String(s??"unknown").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
@@ -23,6 +23,17 @@ return `<h2>${esc(e.d?.name||"Event name unavailable")}</h2>`+meta(s,c,e.d)+box(
 +box("Matches and results",table(["Match","Red","Blue","Red score","Blue score"],(mt.d||[]).map(g=>[esc(g.id),side(g,"red"),side(g,"blue"),esc(g.scores?.red?.totalPoints),esc(g.scores?.blue?.totalPoints)])))
 +box("Awards",table(["Team","Award","Place"],(aw.d||[]).map(a=>[link(a.teamNumber),esc(a.type),esc(a.placement)])))
 +`<p class=m>Source: FTCScout. ${esc([e.e,tm.e,mt.e,aw.e].filter(Boolean).join("; ")||"")}</p>`}
+async function trend(nums){const s=season(),col=["#e3b04b","#6ea8d8","#7dbb8c"];
+const teams=await Promise.all(nums.map(async n=>{const mt=await safe(`/teams/${n}/matches?season=${s}`),by={};
+await Promise.all([...new Set((mt.d||[]).map(m=>m.eventCode))].map(async c=>{const g=(await safe(eurl(s,c)+"/matches")).d||[];
+const v=mt.d.filter(m=>m.eventCode==c).map(m=>g.find(x=>x.id==m.matchId)?.scores?.[String(m.alliance).toLowerCase()]?.totalPoints).filter(x=>typeof x=="number");if(v.length)by[c]=v}));return {n:+n,by,e:mt.e}}));
+const label=await names(s,teams.flatMap(t=>Object.keys(t.by))),avg=v=>v.reduce((a,b)=>a+b)/v.length;
+teams.forEach(t=>t.p=Object.entries(t.by).map(([c,v])=>({c,v,a:avg(v),d:Date.parse(label.date(c))})).sort((a,b)=>a.d-b.d||0));
+const all=teams.flatMap(t=>t.p).filter(p=>p.d);if(!all.length)return box("Season trend","<p class=m>No scored matches with dates were returned.</p>");
+const lo=Math.min(...all.map(p=>p.d)),hi=Math.max(...all.map(p=>p.d)),top=Math.ceil(Math.max(...all.map(p=>p.a))/50)*50||50,x=d=>40+(hi>lo?(d-lo)/(hi-lo):.5)*545,y=a=>200-a/top*185,day=d=>new Date(d).toISOString().slice(0,10);
+const svg=`<svg viewBox="0 0 600 225" width="100%" role="img" aria-label="Average alliance score by event date" fill="#96a7b8" font-size="11">${[0,.5,1].map(f=>`<line x1="40" x2="585" y1="${y(top*f)}" y2="${y(top*f)}" stroke="#2b3947"/><text x="4" y="${y(top*f)+4}">${top*f}</text>`).join("")}<text x="40" y="218">${day(lo)}</text><text x="585" y="218" text-anchor="end">${day(hi)}</text>${teams.map((t,i)=>{const p=t.p.filter(p=>p.d);return `<polyline fill="none" stroke="${col[i]}" stroke-width="2" points="${p.map(p=>`${x(p.d)},${y(p.a)}`).join(" ")}"/>`+p.map(p=>`<circle cx="${x(p.d)}" cy="${y(p.a)}" r="4" fill="${col[i]}"/>`).join("")}).join("")}</svg>`;
+return box("Average alliance score by event",svg+teams.map((t,i)=>`<span style="color:${col[i]}">● Team ${t.n}</span> `).join("")+"<p class=m>These are two-team alliance scores, so partners affect them. Events differ in strength.</p>")
++teams.map(t=>box("Team "+t.n+" by event",(t.e?esc(t.e):"")+table(["Event","Matches","Average","Lowest","Highest"],t.p.map(p=>[label(p.c),p.v.length,p.a.toFixed(1),Math.min(...p.v),Math.max(...p.v)])))).join("")}
 async function profile(n){const s=season();const [t,q,ev,aw,mt]=await Promise.all(["",`/quick-stats?season=${s}`,`/events/${s}`,`/awards?season=${s}`,`/matches?season=${s}`].map(x=>safe(`/teams/${n}${x}`)));
 if(t.e)return box("Team "+n,"Could not load: "+esc(t.e));
 const codes=[...new Set((mt.d||[]).map(m=>m.eventCode))],games={};await Promise.all(codes.map(async c=>games[c]=(await safe(`/events/${s}/${encodeURIComponent(c)}/matches`)).d||[]));
@@ -45,6 +56,6 @@ if(n||ev){$("#main").innerHTML="<p>Loading real data…</p>";(n?profile(n):event
 $("#main").innerHTML=`<h2>${P.find(p=>slug(p)==k)}</h2>`+V[k]()}
 addEventListener("submit",async e=>{e.preventDefault();const out=$("#out");
 if(e.target.id=="find"){const q=$("#q").value.trim();if(!q)return;if(/^\d+$/.test(q)){location.hash="team-"+q;return}out.textContent="Searching…";const r=await safe(`/teams/search?limit=15&searchText=${encodeURIComponent(q)}`);out.innerHTML=r.e?"Search failed: "+esc(r.e):table(["Number","Name"],r.d.map(t=>[`<a href="#team-${+t.number}">${+t.number}</a>`,esc(t.name)]))}
-else{const n=["a","b","c"].map(i=>$("#"+i).value.trim()).filter(x=>/^\d+$/.test(x));if(location.hash=="#match-intelligence")n.unshift("22586");out.textContent="Loading…";out.innerHTML=n.length?await stats(n):"Enter team numbers."}});
+else{const n=["a","b","c"].map(i=>$("#"+i).value.trim()).filter(x=>/^\d+$/.test(x));if(location.hash=="#match-intelligence")n.unshift("22586");out.textContent="Loading…";out.innerHTML=n.length?await stats(n)+(location.hash=="#performance-lab"?await trend(n):""):"Enter team numbers."}});
 $("#season").onchange=show;addEventListener("hashchange",show);show();
 </script></body></html>
