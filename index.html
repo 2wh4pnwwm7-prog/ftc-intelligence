@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FTC Intelligence</title>
 <style>body{margin:0;background:#10171f;color:#e6edf3;font:15px/1.5 system-ui,sans-serif}header,main{padding:12px 16px;max-width:900px;margin:auto}nav{display:flex;gap:14px;overflow-x:auto;white-space:nowrap}a{color:#6ea8d8}input,select,button{font:inherit;padding:8px;background:#18222d;color:inherit;border:1px solid #2b3947;border-radius:4px;max-width:100%}section{background:#18222d;border:1px solid #2b3947;border-radius:6px;padding:12px;margin:12px 0;overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #2b3947}.m{color:#96a7b8}</style></head><body>
-<header><b>FTC Intelligence</b> <small>v8</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
+<header><b>FTC Intelligence</b> <small>v9</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
 <script>
 const API="https://api.ftcscout.org/rest/v1",P=["Command Center","Team Intelligence","Performance Lab","AI Scout","Match Intelligence","CNapSys HQ","Robot Intelligence","Engineering Advisor"];
 const $=s=>document.querySelector(s),slug=s=>s.toLowerCase().replace(/ /g,"-"),esc=s=>String(s??"unknown").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
@@ -121,5 +121,19 @@ if(d.do=="merge"){try{const o=JSON.parse($("#bk").value);for(const [n,p] of Obje
 V["live-event"]=live;P.splice(1,0,"Live Event");
 $("#season").addEventListener("change",()=>{code=""});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+const ls=k=>{try{return localStorage.getItem(k)??""}catch(e){return ""}};
+const field=(k,l)=>`<label style="display:block;margin:8px 0">${l}<textarea data-n="${k}" rows="2" placeholder="To be filled in" style="width:100%;display:block;background:#10171f;color:inherit;font:inherit">${esc(ls(k))}</textarea></label>`;
+const pickl=(k,o)=>`<select data-n="${k}" aria-label="Evidence label or version">${o.map(x=>`<option ${ls(k)==x?"selected":""}>${x}</option>`).join("")}</select>`;
+const backup=box("Backup",`<p class=m>Saved in this browser only. There is no login, so anyone using this device can read it. Copy the backup somewhere safe.</p><textarea id="nb" rows="3" style="width:100%" placeholder="Backup text"></textarea><button data-do="nout">Show backup</button> <button data-do="nin">Restore pasted backup</button>`);
+V["cnapsys-hq"]=()=>{const s=season(),ver=ls("hqver"+s)||"V1",p=`note-${s}-${ver}-`;return box("Robot profile, "+SN[s],"Version "+pickl("hqver"+s,["V1","V2","V3","Final robot"])+["Drivetrain","Intake","Transfer","Scoring","Turret","Endgame","Programming","Mechanical problems","Design decisions","Improvements","Known limitations"].map(f=>field(p+f,f)+pickl(p+f+"-label",["Unknown","Verified","Observed","Team-reported","Engineering assumption"])).join(""))+backup};
+V["engineering-advisor"]=()=>box("Improvement worksheet, "+SN[season()],"<p class=m>You fill this in. No AI is connected.</p>"+["Problem","Proposed change","Why it might help","Trade-offs and failure points","How to test","What counts as success","Test results"].map(f=>field(`note-${season()}-eng-${f}`,f)).join(""))+backup;
+V["robot-intelligence"]=()=>{const s=season(),latest={};try{Object.keys(localStorage).filter(k=>k.startsWith(`scout-${s}-`)).forEach(k=>Object.entries(JSON.parse(localStorage.getItem(k)).pit||{}).forEach(([n,p])=>{if(!latest[n]||p.at>latest[n].at)latest[n]=p}))}catch(e){}
+const all=Object.entries(latest);if(!all.length)return box("Robot designs, "+SN[s],"<p>No pit notes for this season yet. Add them in <a href='#live-event'>Live Event</a>.</p>");
+return `<p class=m>From your pit notes on ${all.length} team(s). A small sample, and popular does not mean better.</p>`+["Drivetrain","Intake","Scoring","Endgame","Autonomous"].map((f,i)=>{const g={};all.forEach(([n,p])=>{const v=String(p.f?.[i]||"").trim().toLowerCase()||"unknown";(g[v]??=[]).push(+n)});return box(f,table(["Design as written","Teams","Which"],Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([v,t])=>[esc(v),t.length,t.map(n=>`<a href="#team-${n}">${n}</a>`).join(", ")])))}).join("")};
+addEventListener("input",e=>{const k=e.target.dataset.n;if(k)try{localStorage.setItem(k,e.target.value)}catch(err){alert("Could not save.")}});
+addEventListener("change",e=>{if(e.target.dataset.n?.startsWith("hqver"))show()});
+addEventListener("click",e=>{const d=e.target.dataset.do,mine=k=>k.startsWith("note-")||k.startsWith("hqver");
+if(d=="nout")$("#nb").value=JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(mine).map(k=>[k,localStorage.getItem(k)])));
+if(d=="nin"){try{const o=Object.entries(JSON.parse($("#nb").value)).filter(([k])=>mine(k));if(!o.length||!confirm("Replace matching notes with this backup?"))return;o.forEach(([k,v])=>localStorage.setItem(k,String(v)));show()}catch(err){alert("That backup could not be read.")}}});
 $("#season").onchange=show;addEventListener("hashchange",show);show();
 </script></body></html>
