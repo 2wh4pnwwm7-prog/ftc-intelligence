@@ -1,3 +1,4 @@
+(()=>{
 let base={mechanisms:[],examples:[]},F={q:"",c:"",s:""},cmp=[];
 const mine=()=>{try{return {mechanisms:[],examples:[],...JSON.parse(localStorage.getItem("mechdb"))}}catch(e){return {mechanisms:[],examples:[]}}};
 const put=d=>{try{localStorage.setItem("mechdb",JSON.stringify(d))}catch(e){alert("Could not save.")}};
@@ -31,3 +32,4 @@ $("#ar").innerHTML=`<p><b>Our recorded design (${ver}):</b> ${na(ours)}</p>`+tab
 const adv=V["engineering-advisor"];V["engineering-advisor"]=()=>adv()+advisor();
 P.splice(P.indexOf("Robot Intelligence"),0,"Mechanism Database");
 fetch("mechanisms.json").then(r=>r.json()).then(d=>base=d).catch(()=>alert("The mechanism library did not load.")).finally(()=>{register();show()});
+})();
