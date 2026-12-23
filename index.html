@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FTC Intelligence</title>
 <style>body{margin:0;background:#10171f;color:#e6edf3;font:15px/1.5 system-ui,sans-serif}header,main{padding:12px 16px;max-width:900px;margin:auto}nav{display:flex;gap:14px;overflow-x:auto;white-space:nowrap}a{color:#6ea8d8}input,select,button{font:inherit;padding:8px;background:#18222d;color:inherit;border:1px solid #2b3947;border-radius:4px;max-width:100%}section{background:#18222d;border:1px solid #2b3947;border-radius:6px;padding:12px;margin:12px 0;overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #2b3947}.m{color:#96a7b8}</style></head><body>
-<header><b>FTC Intelligence</b> <small>v6</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
+<header><b>FTC Intelligence</b> <small>v7</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
 <script>
 const API="https://api.ftcscout.org/rest/v1",P=["Command Center","Team Intelligence","Performance Lab","AI Scout","Match Intelligence","CNapSys HQ","Robot Intelligence","Engineering Advisor"];
 const $=s=>document.querySelector(s),slug=s=>s.toLowerCase().replace(/ /g,"-"),esc=s=>String(s??"unknown").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
@@ -74,5 +74,44 @@ $("#main").innerHTML=`<h2>${P.find(p=>slug(p)==k)}</h2>`+V[k]();if(k=="match-int
 addEventListener("submit",async e=>{e.preventDefault();const out=$("#out");
 if(e.target.id=="find"){const q=$("#q").value.trim();if(!q)return;if(/^\d+$/.test(q)){location.hash="team-"+q;return}out.textContent="Searching…";const r=await safe(`/teams/search?limit=15&searchText=${encodeURIComponent(q)}`);out.innerHTML=r.e?"Search failed: "+esc(r.e):table(["Number","Name"],r.d.map(t=>[`<a href="#team-${+t.number}">${+t.number}</a>`,esc(t.name)]))}
 else{const n=["a","b","c"].map(i=>$("#"+i).value.trim()).filter(x=>/^\d+$/.test(x));if(location.hash=="#match-intelligence")n.unshift("22586");out.textContent="Loading…";if(location.hash=="#match-intelligence"){out.innerHTML=n.length==4?await stats(n)+await briefing(n,$("#mno").value,$("#evsel").value):"Enter your partner and both opponents.";return}out.innerHTML=n.length?await stats(n)+(location.hash=="#performance-lab"?await trend(n):""):"Enter team numbers."}});
+let code="",teams=[],plan="",D;
+const key=()=>`scout-${season()}-${code}`,fresh=()=>({pit:{},match:[],pick:[]});
+function open_(){try{D={...fresh(),...JSON.parse(localStorage.getItem(key()))}}catch(e){D=fresh()}}
+function keep(){try{localStorage.setItem(key(),JSON.stringify(D))}catch(e){alert("Could not save. Storage may be full.")}}
+const inp=(id,l,t="text")=>`<p><label>${l}<br><input id="${id}" type="${t}"></label></p>`,opts=()=>teams.map(t=>`<option value="${t.n}">${t.n} ${esc(t.name)}</option>`).join("");
+const step=(id,l)=>`<p>${l}: <button type="button" data-step="${id}" data-by="-1">−</button> <b id="${id}">0</b> <button type="button" data-step="${id}" data-by="1">+</button></p>`;
+const PF=["Drivetrain","Intake","Scoring","Endgame","Autonomous","Claimed pieces per match"];
+function live(){setTimeout(events);return box("Choose an event",`<select id="lev" aria-label="Event"><option value="">Our events</option></select><p><input id="ls" placeholder="Or search by event name" aria-label="Event name"> <button data-do="find">Search</button></p>`)+'<div id="lv"></div>'}
+async function events(){const s=season(),r=await safe(`/teams/22586/events/${s}`),o=await Promise.all((r.d||[]).map(async e=>[e.eventCode,(await safe(eurl(s,e.eventCode))).d?.name]));fill(o);if(code)load()}
+function fill(o){const el=$("#lev");if(el)el.innerHTML='<option value="">Choose event</option>'+o.map(([c,n])=>`<option value="${esc(c)}">${esc(n||"Event name unavailable")}</option>`).join("")}
+async function load(){const s=season(),c=code;$("#lv").textContent="Loading…";open_();
+const [e,t,m]=await Promise.all(["","/teams","/matches"].map(x=>safe(eurl(s,c)+x)));
+const list=t.d||[];teams=[];for(let i=0;i<list.length;i+=6)teams.push(...await Promise.all(list.slice(i,i+6).map(async x=>{const [a,q]=await Promise.all([safe("/teams/"+x.teamNumber),safe(`/teams/${x.teamNumber}/quick-stats?season=${s}`)]);return {n:+x.teamNumber,name:a.d?.name,q:q.d,rank:x.stats?.rank}})));
+if(c!=code||s!=season()||!$("#lv"))return;teams.sort((a,b)=>(b.q?.tot?.value??-1)-(a.q?.tot?.value??-1));
+const next=(m.d||[]).filter(g=>!g.hasBeenPlayed&&(g.teams||[]).some(x=>x.teamNumber==22586));
+const link=n=>`<a href="#team-${+n}">${+n}</a>`;
+plan=`<h3>${esc(e.d?.name||"Event name unavailable")}</h3><p class=m>${esc(place(e.d))} | ${SN[s]}${t.e?" | "+esc(t.e):""}</p>`+box("Our upcoming matches",table(["Match","With","Against"],next.map(g=>{const us=g.teams.find(x=>x.teamNumber==22586).alliance,f=same=>g.teams.filter(x=>(x.alliance==us)==same&&x.teamNumber!=22586).map(x=>link(x.teamNumber)).join(", ");return [esc(g.id),f(true),f(false)]})))+box("Teams by season estimate",table(["Team","Total","Auto","Event rank"],teams.map(t=>[`${link(t.n)} ${esc(t.name)}`,num(t.q?.tot),num(t.q?.auto),esc(t.rank)])));draw()}
+function draw(){const seen=n=>{const a=D.match.filter(x=>x.team==n);return a.length?(a.reduce((s,x)=>s+x.auto+x.scored,0)/a.length).toFixed(1):"not seen"};
+const old=["pt","mt","who","mm","au","sc","mi","nt","br","df"].map(i=>{const el=$("#"+i);return el&&[i,el.type=="checkbox"?"checked":el.tagName=="B"?"textContent":"value",el]}).filter(Boolean).map(([i,k,el])=>[i,k,el[k]]);
+teams.forEach(t=>{if(!D.pick.some(p=>p.team==t.n))D.pick.push({team:t.n,tag:"",taken:false})});
+$("#lv").innerHTML=plan
++box("Pit scouting",`<select id="pt" aria-label="Team">${opts()}</select>`+PF.map((f,i)=>inp("p"+i,f)).join("")+`<p><label>Photo (ask the team first)<br><input id="ph" type="file" accept="image/*"></label></p><div id="pv"></div><button data-do="pit">Save pit notes</button>`)
++box("Match scouting",`<select id="mt" aria-label="Team">${opts()}</select>`+inp("mm","Match number")+inp("who","Scout name")+step("au","Scored in auto")+step("sc","Scored in TeleOp")+step("mi","Missed")+`<p><label><input type="checkbox" id="br"> Broke down</label> <label><input type="checkbox" id="df"> Played defense</label></p>`+inp("nt","Note")+`<button data-do="match">Save match</button>`)
++box("Claimed vs. seen",table(["Team","Claimed per match","Seen average","Matches seen","Breakdowns"],teams.map(t=>[t.n,esc(D.pit[t.n]?.f[5]||"not asked"),seen(t.n),D.match.filter(x=>x.team==t.n).length,D.match.filter(x=>x.team==t.n&&x.broke).length])))
++box("Alliance pick list",table(["Order","Team","Mark","Picked"],D.pick.map((p,i)=>[`<button data-up="${i}" aria-label="Move up">▲</button> <button data-down="${i}" aria-label="Move down">▼</button>`,p.taken?`<s>${+p.team}</s>`:+p.team,`<select data-tag="${i}" aria-label="Mark">${["","Good partner","Avoid"].map(x=>`<option ${p.tag==x?"selected":""}>${x}</option>`).join("")}</select>`,`<input type="checkbox" data-taken="${i}" ${p.taken?"checked":""} aria-label="Picked">`])))
++box("Combine scouts’ notes",`<p class=m>Copy this text to another device, or paste theirs here and merge.</p><textarea id="bk" rows="4" style="width:100%">${esc(JSON.stringify(D))}</textarea><button data-do="merge">Merge pasted notes</button>`);old.forEach(([i,k,v])=>$("#"+i)[k]=v);pit()}
+function pit(){const p=D.pit[$("#pt")?.value];PF.forEach((f,i)=>$("#p"+i).value=p?.f[i]||"");$("#pv").innerHTML=p?.img?.startsWith("data:image/")?`<img src="${esc(p.img)}" alt="Robot" style="max-width:100%">`:""}
+const shrink=f=>new Promise(res=>{const i=new Image();i.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,500/i.width);c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.6))};i.onerror=()=>res("");i.src=URL.createObjectURL(f)});
+addEventListener("change",e=>{const t=e.target,d=t.dataset;if(t.id=="lev"){code=t.value;if(code)load()}else if(t.id=="pt")pit();else if(d.tag){D.pick[d.tag].tag=t.value;keep()}else if(d.taken){D.pick[d.taken].taken=t.checked;keep();draw()}});
+addEventListener("click",async e=>{const d=e.target.dataset;
+if(d.step){const b=$("#"+d.step);b.textContent=Math.max(0,+b.textContent+ +d.by)}
+if(d.up||d.down){const i=+(d.up??d.down),j=d.up?i-1:i+1;if(D.pick[j]){[D.pick[i],D.pick[j]]=[D.pick[j],D.pick[i]];keep();draw()}}
+if(d.do=="find"){const r=await safe(`/events/search/${season()}?limit=20&searchText=${encodeURIComponent($("#ls").value)}`);if(r.e)alert("Search failed: "+r.e);else fill(r.d.map(x=>[x.code,x.name]))}
+if(d.do=="pit"){const n=$("#pt").value,f=$("#ph").files[0];if(!n)return;D.pit[n]={f:PF.map((x,i)=>$("#p"+i).value),img:f?await shrink(f):D.pit[n]?.img,at:Date.now()};keep();draw()}
+if(d.do=="match"){const team=+$("#mt").value,match=$("#mm").value.trim(),who=$("#who").value.trim();if(!team||!match)return alert("Choose a team and enter the match number.");D.match=D.match.filter(x=>!(x.team==team&&x.match==match&&x.who==who));D.match.push({team,match,who,auto:+$("#au").textContent,scored:+$("#sc").textContent,miss:+$("#mi").textContent,broke:$("#br").checked,defense:$("#df").checked,note:$("#nt").value});keep();["mm","nt"].forEach(i=>$("#"+i).value="");["au","sc","mi"].forEach(i=>$("#"+i).textContent=0);$("#br").checked=$("#df").checked=false;draw();alert("Match saved.")}
+if(d.do=="merge"){try{const o=JSON.parse($("#bk").value);for(const [n,p] of Object.entries(o.pit||{}))if(!D.pit[n]||p.at>D.pit[n].at)D.pit[n]=p;for(const x of o.match||[])if(!D.match.some(y=>y.team==x.team&&y.match==x.match&&y.who==x.who))D.match.push({...x,team:+x.team,auto:+x.auto,scored:+x.scored});keep();draw();alert("Merged.")}catch(err){alert("That text could not be read.")}}});
+V["live-event"]=live;P.splice(1,0,"Live Event");
+$("#season").addEventListener("change",()=>{code=""});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("#season").onchange=show;addEventListener("hashchange",show);show();
 </script></body></html>
