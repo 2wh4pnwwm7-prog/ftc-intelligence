@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FTC Intelligence</title>
 <style>body{margin:0;background:#10171f;color:#e6edf3;font:15px/1.5 system-ui,sans-serif}header,main{padding:12px 16px;max-width:900px;margin:auto}nav{display:flex;gap:14px;overflow-x:auto;white-space:nowrap}a{color:#6ea8d8}input,select,button{font:inherit;padding:8px;background:#18222d;color:inherit;border:1px solid #2b3947;border-radius:4px;max-width:100%}section{background:#18222d;border:1px solid #2b3947;border-radius:6px;padding:12px;margin:12px 0;overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid #2b3947}.m{color:#96a7b8}</style></head><body>
-<header><b>FTC Intelligence</b> <small>v11</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
+<header><b>FTC Intelligence</b> <small>v12</small> <select id="season" aria-label="Season"><option value="2026">BIOBUZZ 2026–27</option><option value="2025">DECODE 2025–26</option><option value="2024">Into the Deep 2024–25</option></select><nav id="nav"></nav></header><main id="main"></main>
 <script>
 const API="https://api.ftcscout.org/rest/v1",P=["Command Center","Team Intelligence","Performance Lab","AI Scout","Match Intelligence","CNapSys HQ","Robot Intelligence","Engineering Advisor"];
 const $=s=>document.querySelector(s),slug=s=>s.toLowerCase().replace(/ /g,"-"),esc=s=>String(s??"unknown").replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
@@ -154,4 +154,4 @@ addEventListener("click",async e=>{const d=e.target.dataset.do;
 if(d=="report"){const n=$("#rn").value.trim(),el=$("#rout");if(!/^\d+$/.test(n))return el.textContent="Enter a team number.";el.textContent="Building report…";try{el.innerHTML=await report(+n)}catch(err){el.textContent="Could not build the report: "+err.message}}
 if(d=="copy")navigator.clipboard.writeText($("#rtext").innerText).then(()=>e.target.textContent="Copied",()=>alert("Copy did not work. Select the text and copy it."))});
 $("#season").onchange=show;addEventListener("hashchange",show);show();
-</script><script src="mech.js"></script></body></html>
+</script><script src="mech.js"></script><script src="extra.js"></script></body></html>
