@@ -47,10 +47,20 @@ return {n:t.n,name:t.name,lines,score:ours.length?add_.length:0,tot:t.q?.tot?.va
 V["draft-board"]=()=>`<p class=m>Ordered by confirmed complementary strategies, then total estimate. A starting point, not a recommendation to follow blindly.</p>`+draft();
 V["ai-workspace"]=()=>{const w=J("aiw",[]);return box("Selected information",Object.keys(CATS).map(k=>{const a=w.filter(i=>i.cat==k);return a.length?`<p><b>${CATS[k]}</b></p>`+a.map(i=>`<details><summary>${esc(i.title)}</summary>${esc(i.text).replace(/\n/g,"<br>")}<br><button data-rm="${esc(i.id)}">Remove</button></details>`).join(""):""}).join("")||"<p class=m>Nothing yet. Use Add to AI Analysis on any page.</p>")+box("Build the package",`<select id="atype" aria-label="Analysis type">${TYPES.map(t=>`<option>${t}</option>`).join("")}</select><textarea id="goal" rows="2" style="width:100%" placeholder="Your question (optional)" aria-label="Your question"></textarea><button data-do="prev">Preview package</button> <button data-do="cp">Copy Complete AI Package</button> <button data-do="clear">Clear all</button><textarea id="pk" rows="14" style="width:100%" readonly aria-label="Package preview"></textarea><p class=m>Nothing is sent from this site. Read the preview before pasting it elsewhere.</p>`)};
 P.splice(P.indexOf("AI Scout")+1,0,"Draft Board","AI Workspace");
-function decorate(){const m=$("#main"),h=location.hash.slice(1);
+function decorate(){share();const m=$("#main"),h=location.hash.slice(1);
 if(/^(team-|event-|performance-lab|match-intelligence|live-event)/.test(h)&&!$("#aiadd"))m.insertAdjacentHTML("afterbegin",`<button id="aiadd" data-do="page">Add to AI Analysis</button>`);
 const tm=h.match(/^team-(\d+)$/);if(tm&&STYLES[season()]&&!$("#psbox")&&m.querySelector("section"))m.insertAdjacentHTML("beforeend",`<div id="psbox">${box("Playstyle and strategy",styleText(+tm[1]).map(esc).join("<br>"))}</div>`);
 const lv=$("#lv");if(lv&&STYLES[season()]&&code&&eventTeams().length&&$("#mt")&&!$("#psf"))lv.insertAdjacentHTML("afterbegin",`<div id="psf">${box("Playstyle observation",`<select id="pst" aria-label="Team">${teams.map(t=>`<option value="${t.n}">${t.n} ${esc(t.name)}</option>`).join("")}</select> <input id="psm" inputmode="numeric" placeholder="Match number" aria-label="Match number"><p>${STYLES[season()].map(t=>`<label style="display:block"><input type="checkbox" class="pstag" value="${t}"> Saw: ${t}</label>`).join("")}</p><button data-do="pssave">Save observation</button><p>Correct a profile: <select id="fixt" aria-label="Strategy">${[...STYLES[season()],"Hybrid pollen and nectar"].map(t=>`<option>${t}</option>`).join("")}</select> <select id="fixv" aria-label="Decision"><option value="">Automatic</option><option>Yes</option><option>No</option></select> <button data-do="fix">Apply</button></p><div id="psview"></div>`)}</div>`)}
+// Playstyle notes travel with the Live Event backup text
+function share(force){const b=$("#bk");if(!b||!code||(b.dataset?.ps&&!force))return;try{const o=JSON.parse(b.value);b.value=JSON.stringify({...o,style:st(),event:code,season:season()});b.dataset.ps="1"}catch(e){}}
+function mergeStyle(mine,theirs){const out={obs:mine.obs.map(o=>({...o,tags:[...o.tags]})),fix:{...mine.fix}};let clash=0;
+for(const x of theirs?.obs||[]){const tags=(Array.isArray(x.tags)?x.tags:[]).filter(t=>STYLES[season()]?.includes(t)),team=+x.team,match=String(x.match);if(!team||!/^\d+$/.test(match))continue;
+const y=out.obs.find(o=>o.team==team&&o.match==match);if(y)y.tags=[...new Set([...y.tags,...tags])];else out.obs.push({team,match,tags})}
+for(const [k,v] of Object.entries(theirs?.fix||{})){if(v!="Yes"&&v!="No")continue;if(!out.fix[k])out.fix[k]=v;else if(out.fix[k]!=v)clash++}
+return {out,clash}}
+addEventListener("click",e=>{if(e.target.dataset?.do!="merge")return;let o;try{o=JSON.parse($("#bk").value)}catch(x){return}
+if((o.event&&o.event!=code)||(o.season&&o.season!=season())){e.stopImmediatePropagation();return alert("Those notes are from a different event or season. Nothing was merged.")}
+if(!o.style)return;const r=mergeStyle(st(),o.style);W(`style-${season()}-${code}`,r.out);if(r.clash)alert(`${r.clash} playstyle corrections disagree. Yours were kept.`)},true);
 new MutationObserver(decorate).observe($("#main"),{childList:true,subtree:true});
 const view=n=>$("#psview").innerHTML=styleText(n).map(esc).join("<br>");
 addEventListener("change",e=>{if(e.target.id=="lev")W("lastev-"+season(),e.target.value);if(e.target.id=="pst")view(+e.target.value)});
@@ -62,12 +72,12 @@ if(a=="page"){const h=location.hash.slice(1),tm=h.match(/^team-(\d+)$/);if(tm)re
 if(h=="live-event"){const x=sd(),ns=eventTeams().filter(n=>n!=US&&(x.match.some(m=>m.team==n)||x.pit[n]||st().obs.some(o=>o.team==n)));if(!ns.length)return alert("No scouting notes on other teams yet.");const all=[];for(const n of ns)all.push(...items(await data(n)));return add(all)}
 const el=h.startsWith("event-")?$("#main"):$("#out");if(!el?.innerText.trim())return alert("Load results first.");add([{id:h+season()+el.innerText.slice(0,60),cat:h.startsWith("event-")?"stats":"compare",season:season(),title:h.startsWith("event-")?"Event results":h=="match-intelligence"?"Match briefing":"Performance comparison",text:el.innerText.replace("Add to AI Analysis","")}])}
 if(d.cmp2){const n=+d.cmp2,sec=t.closest("section");const extra={id:`${season()}-${n}-draft`,cat:"compare",team:n,season:season(),title:`Alliance comparison: ${n}`,text:sec.innerText.replace("Add to AI Analysis","")};add([extra,...items(await data(n)),...items(await data(US))])}
-if(a=="pssave"){const n=+$("#pst").value,match=$("#psm").value.trim();if(!/^\d+$/.test(match))return alert("Enter the match number.");const s=st();s.obs=s.obs.filter(o=>!(o.team==n&&o.match==match));s.obs.push({team:n,match,tags:[...document.querySelectorAll(".pstag:checked")].map(c=>c.value)});W(`style-${season()}-${code}`,s);document.querySelectorAll(".pstag").forEach(c=>c.checked=false);view(n)}
-if(a=="fix"){const n=+$("#pst").value,s=st();s.fix[n+$("#fixt").value]=$("#fixv").value;W(`style-${season()}-${code}`,s);view(n)}
+if(a=="pssave"){const n=+$("#pst").value,match=$("#psm").value.trim();if(!/^\d+$/.test(match))return alert("Enter the match number.");const s=st();s.obs=s.obs.filter(o=>!(o.team==n&&o.match==match));s.obs.push({team:n,match,tags:[...document.querySelectorAll(".pstag:checked")].map(c=>c.value)});W(`style-${season()}-${code}`,s);document.querySelectorAll(".pstag").forEach(c=>c.checked=false);view(n);share(true)}
+if(a=="fix"){const n=+$("#pst").value,s=st();s.fix[n+$("#fixt").value]=$("#fixv").value;W(`style-${season()}-${code}`,s);view(n);share(true)}
 if(d.rm){W("aiw",J("aiw",[]).filter(i=>i.id!=d.rm));show()}
 if(a=="clear"&&confirm("Remove everything from the workspace?")){W("aiw",[]);show()}
 if(a=="prev"||a=="cp"){const text=pack($("#atype").value,$("#goal").value.trim());$("#pk").value=text;if(a=="cp"){await navigator.clipboard.writeText(text);t.textContent="Copied"}}
 }catch(err){alert("That did not work: "+err.message)}});
-window.intelTest={data,pack,items,profile_,styleText};
+window.intelTest={mergeStyle,data,pack,items,profile_,styleText};
 show();
 })();
